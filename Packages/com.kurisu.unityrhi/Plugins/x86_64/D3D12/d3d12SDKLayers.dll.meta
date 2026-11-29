@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 11d365c86437498d97dc0df5fc881ada
+guid: 42e6d691f88447bfbd82a19ea8bd0189
 PluginImporter:
   externalObjects: {}
   serializedVersion: 2
@@ -27,7 +27,7 @@ PluginImporter:
   - first:
       Standalone: Win64
     second:
-      enabled: 1
+      enabled: 0
       settings:
         CPU: x86_64
   userData:

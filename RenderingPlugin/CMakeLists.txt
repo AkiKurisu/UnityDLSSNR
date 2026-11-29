@@ -52,7 +52,7 @@ set(UNITYRHI_DIRECTX_HEADERS "${unityrhi_directx_headers_SOURCE_DIR}")
 # NRI remains the backend for the legacy NRIPlugin (NRD/DLSR/NIS). Its NGX
 # dependency also supplies the pinned SDK headers, import library and feature
 # DLLs used directly by UnityRHI's DLRR and upcoming frame-generation bridge.
-# Official NVIDIA-RTX/NRI, unmodified; pin the legacy plugin revision.
+# Official NVIDIA-RTX/NRI; pin the legacy plugin revision.
 FetchContent_Declare(unityrhi_nri
     URL "https://github.com/NVIDIA-RTX/NRI/archive/7f1ceca506e6e9a8489c2a76e3da534a5f9074f2.zip"
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
@@ -161,9 +161,6 @@ add_library(UnityRHINative SHARED
     Source/UnityRhiLog.h
     Source/UnityRhiProfiler.cpp
     Source/UnityRhiProfiler.h
-    # Agility SDK opt-in for hosts without the D3D12SDKVersion exports
-    Source/d3d12/AgilitySdk.cpp
-    Source/d3d12/AgilitySdk.h
     # GPU dump-file diagnostics (Agility SDK preview; no NVRHI counterpart)
     Source/d3d12/GpuDumps.cpp
     Source/d3d12/GpuDumps.h
@@ -273,6 +270,7 @@ FetchContent_MakeAvailable(unityrhi_dx12bindless unityrhi_minhook)
 set(UNITYRHI_BINDLESS_SRC "${unityrhi_dx12bindless_SOURCE_DIR}/NativePlugin.Bindless/PluginSource/source")
 set(UNITYRHI_MINHOOK_SRC "${unityrhi_minhook_SOURCE_DIR}")
 add_library(GfxPluginIllusionRHI SHARED
+    D3D12Runtime.cpp
     ShaderExecutionReordering.cpp
     "${UNITYRHI_BINDLESS_SRC}/RenderingPlugin.cpp"
     "${UNITYRHI_BINDLESS_SRC}/RenderAPI.cpp"
