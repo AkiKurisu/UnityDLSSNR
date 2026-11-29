@@ -1,6 +1,6 @@
 # UnityRHI for IllusionRP
 
-UnityRHI fork for Unity 6.3 / Direct3D 12 on Windows x64.
+UnityRHI fork with bindless resource access and Shader Execution Reordering for Unity 6.3 / Direct3D 12 on Windows x64.
 
 ## Build and install
 

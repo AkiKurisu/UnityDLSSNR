@@ -7,8 +7,10 @@ FetchContent / NuGet), not committed.
 | Component | Location | License |
 |---|---|---|
 | NVRHI (API/design port) | native D3D12 backend | MIT — `ThirdParty/NVRHI-LICENSE.txt` |
+| D3D12 Agility SDK | fetched; packed into `com.kurisu.unityrhi` | Microsoft Software License Terms |
 | DirectX-Headers | fetched (`v1.717.0-preview`) | MIT |
 | DirectX Shader Compiler | fetched (`v1.9.2602`); packed into `com.kurisu.unityrhi` | LLVM + Microsoft |
-| NVAPI | fetched (NVIDIA/nvapi); linked, not redistributed as a DLL | NVIDIA |
+| NVAPI | linked into the native plugin; shader headers in `ShaderLibrary/NVAPI` | NVIDIA (headers retain their license notices) |
 | NRD, NRI, DLSS/NGX runtimes | fetched; packed into `com.kurisu.unityrhi` | NVIDIA RTX SDKs license |
-| D3D12 Agility SDK | fetched; packed into `com.kurisu.unityrhi` | Microsoft Software License Terms |
+| DX12BindlessUnity (patched) | fetched (`ae06d54`); built into `GfxPluginIllusionRHI.dll` | MIT |
+| MinHook | fetched (`8af6b4a`); built into `GfxPluginIllusionRHI.dll` | BSD-2-Clause (Hacker Disassembler Engine: BSD-2-Clause) |
