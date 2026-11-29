@@ -8,7 +8,7 @@ FetchContent / NuGet), not committed.
 |---|---|---|
 | NVRHI (API/design port) | native D3D12 backend | MIT — `ThirdParty/NVRHI-LICENSE.txt` |
 | DirectX-Headers | fetched (`v1.717.0-preview`) | MIT |
-| DirectX Shader Compiler | fetched (`v1.9.2602`); packed into `top.kuanmi.unityrhi.native` | LLVM + Microsoft |
+| DirectX Shader Compiler | fetched (`v1.9.2602`); packed into `com.kurisu.unityrhi` | LLVM + Microsoft |
 | NVAPI | fetched (NVIDIA/nvapi); linked, not redistributed as a DLL | NVIDIA |
-| NRD, NRI, DLSS/NGX runtimes | fetched; packed into `top.kuanmi.unityrhi.native` | NVIDIA RTX SDKs license |
-| D3D12 Agility SDK | fetched; packed into `top.kuanmi.unityrhi.native` | Microsoft Software License Terms |
+| NRD, NRI, DLSS/NGX runtimes | fetched; packed into `com.kurisu.unityrhi` | NVIDIA RTX SDKs license |
+| D3D12 Agility SDK | fetched; packed into `com.kurisu.unityrhi` | Microsoft Software License Terms |
