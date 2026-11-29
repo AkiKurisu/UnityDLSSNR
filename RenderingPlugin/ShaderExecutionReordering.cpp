@@ -86,17 +86,9 @@ HRESULT STDMETHODCALLTYPE CreateWithExtensions(ID3D12Device5* device, const D3D1
 bool LoadCompiler()
 {
     if (createDxc) return true;
-    if (GetModuleHandleExW(0, L"dxcompiler.dll", &dxcModule))
-    {
-        createDxc = reinterpret_cast<DxcCreateInstanceProc>(GetProcAddress(dxcModule, "DxcCreateInstance"));
-        if (createDxc) return true;
-        FreeLibrary(dxcModule);
-        dxcModule = nullptr;
-    }
-    HMODULE self = nullptr;
+    HMODULE self = GetModuleHandleW(L"UnityRHI.dll");
     wchar_t path[MAX_PATH];
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-        reinterpret_cast<LPCWSTR>(&LoadCompiler), &self)) return false;
+    if (!self) return false;
     DWORD length = GetModuleFileNameW(self, path, MAX_PATH);
     if (!length || length >= MAX_PATH) return false;
     wchar_t* filename = wcsrchr(path, L'\\');
@@ -135,6 +127,16 @@ extern "C" __declspec(dllexport) int UnityRhiInitializeShaderExecutionReordering
     return 1;
 #else
     return 0;
+#endif
+}
+
+DxcCreateInstanceProc GetShaderCompiler()
+{
+#if UNITYRHI_WITH_NVAPI
+    std::lock_guard<std::mutex> lock(installMutex);
+    return LoadCompiler() ? createDxc : nullptr;
+#else
+    return nullptr;
 #endif
 }
 

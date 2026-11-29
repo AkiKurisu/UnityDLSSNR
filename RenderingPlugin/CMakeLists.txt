@@ -29,9 +29,10 @@ FetchContent_MakeAvailable(unityrhi_dxc)
 set(UNITYRHI_DXC_INCLUDE "${unityrhi_dxc_SOURCE_DIR}/inc")
 set(UNITYRHI_DXC_BIN "${unityrhi_dxc_SOURCE_DIR}/bin/x64")
 if(NOT EXISTS "${UNITYRHI_DXC_BIN}/dxcompiler.dll"
-   OR NOT EXISTS "${UNITYRHI_DXC_BIN}/dxil.dll")
+   OR NOT EXISTS "${UNITYRHI_DXC_BIN}/dxil.dll"
+   OR NOT EXISTS "${UNITYRHI_DXC_BIN}/dxc.exe")
     message(FATAL_ERROR
-        "DXC FetchContent did not produce dxcompiler.dll / dxil.dll under '${UNITYRHI_DXC_BIN}'.")
+        "DXC FetchContent did not produce dxc.exe / dxcompiler.dll / dxil.dll under '${UNITYRHI_DXC_BIN}'.")
 endif()
 if(NOT EXISTS "${UNITYRHI_DXC_INCLUDE}/dxcapi.h")
     message(FATAL_ERROR
@@ -124,6 +125,9 @@ function(unityrhi_copy_dxc target)
             "$<TARGET_FILE_DIR:${target}>"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${UNITYRHI_DXC_BIN}/dxil.dll"
+            "$<TARGET_FILE_DIR:${target}>"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${UNITYRHI_DXC_BIN}/dxc.exe"
             "$<TARGET_FILE_DIR:${target}>"
         COMMENT "Copying DXC runtime next to ${target}"
     )
@@ -272,6 +276,7 @@ set(UNITYRHI_MINHOOK_SRC "${unityrhi_minhook_SOURCE_DIR}")
 add_library(GfxPluginIllusionRHI SHARED
     D3D12Runtime.cpp
     ShaderExecutionReordering.cpp
+    InlineRayTracing.cpp
     "${UNITYRHI_BINDLESS_SRC}/RenderingPlugin.cpp"
     "${UNITYRHI_BINDLESS_SRC}/RenderAPI.cpp"
     "${UNITYRHI_BINDLESS_SRC}/RenderAPI_D3D11.cpp"
@@ -290,6 +295,7 @@ set_target_properties(GfxPluginIllusionRHI PROPERTIES
     CXX_STANDARD_REQUIRED ON
 )
 target_include_directories(GfxPluginIllusionRHI PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/UnityPluginAPI"
     "${UNITYRHI_DXC_INCLUDE}"
     "${UNITYRHI_BINDLESS_SRC}"
     "${UNITYRHI_MINHOOK_SRC}/include"
