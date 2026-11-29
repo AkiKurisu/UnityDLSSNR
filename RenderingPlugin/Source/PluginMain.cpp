@@ -298,7 +298,7 @@ void UNITY_INTERFACE_API OnRenderEvent(int eventId, void* data)
         else
         {
             DestroyFrameGenerationSubmission(reinterpret_cast<uintptr_t>(data));
-            LogWarning("[UnityRHI][DLSS-G] Input state preparation failed; frame dropped.");
+            LogWarning("[UnityRHI] DLSS-G: Input state preparation failed; frame dropped.");
         }
         break;
     }

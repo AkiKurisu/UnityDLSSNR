@@ -221,14 +221,14 @@ public:
         }
         catch (...)
         {
-            LogError("[UnityRHI][DLSS-G] Failed to start FG present pacer thread.");
+            LogError("[UnityRHI] DLSS-G: Failed to start FG present pacer thread.");
             return E_FAIL;
         }
 
-        LogInfo("[UnityRHI][DLSS-G] Unity now presents through FG proxy "
+        LogInfo("[UnityRHI] DLSS-G: Unity now presents through FG proxy "
             "(Unity BufferCount=%u, real BufferCount=%u, %ux%u).",
             unityBufferCount_, desc.BufferCount, desc.Width, desc.Height);
-        LogInfo("[UnityRHI][DLSS-G] FG presenter thread started; generated and retained "
+        LogInfo("[UnityRHI] DLSS-G: FG presenter thread started; generated and retained "
             "frames Present asynchronously from Unity's Present.");
         return S_OK;
     }
@@ -560,7 +560,7 @@ private:
                 pClear, IID_PPV_ARGS(&unityBuffers_[i]));
             if (FAILED(hr))
             {
-                LogError("[UnityRHI][DLSS-G] Failed to create FG proxy backbuffer %u (0x%08X).",
+                LogError("[UnityRHI] DLSS-G: Failed to create FG proxy backbuffer %u (0x%08X).",
                     i, static_cast<unsigned>(hr));
                 unityBuffers_.clear();
                 return hr;
@@ -610,7 +610,7 @@ private:
             srcDesc.Height != dstDesc.Height ||
             srcDesc.Format != dstDesc.Format)
         {
-            LogError("[UnityRHI][DLSS-G] FG blit size/format mismatch (%ux%u %u -> %ux%u %u).",
+            LogError("[UnityRHI] DLSS-G: FG blit size/format mismatch (%ux%u %u -> %ux%u %u).",
                 static_cast<unsigned>(srcDesc.Width), srcDesc.Height,
                 static_cast<unsigned>(srcDesc.Format),
                 static_cast<unsigned>(dstDesc.Width), dstDesc.Height,
@@ -715,13 +715,13 @@ private:
             if (syncInterval != 0 && !loggedSyncOverride)
             {
                 loggedSyncOverride = true;
-                LogInfo("[UnityRHI][DLSS-G] 2x insertion forcing syncInterval=0 (Unity requested %u).",
+                LogInfo("[UnityRHI] DLSS-G: 2x insertion forcing syncInterval=0 (Unity requested %u).",
                     syncInterval);
             }
 
             if (presentInfo.realSlot == UINT32_MAX || presentInfo.readyFenceValue == 0)
             {
-                LogError("[UnityRHI][DLSS-G] Evaluate succeeded without presenter synchronization data.");
+                LogError("[UnityRHI] DLSS-G: Evaluate succeeded without presenter synchronization data.");
                 g_Pacing.lastPresentEndQpc = QpcNow();
                 return E_FAIL;
             }
@@ -738,12 +738,12 @@ private:
             {
                 const HRESULT blit = BlitColorToReal(color);
                 if (FAILED(blit))
-                    LogError("[UnityRHI][DLSS-G] Failed to blit Unity color onto the real swapchain (0x%08X).",
+                    LogError("[UnityRHI] DLSS-G: Failed to blit Unity color onto the real swapchain (0x%08X).",
                         static_cast<unsigned>(blit));
             }
             result = CallRealPresent(syncInterval, flags, parameters);
             if (FAILED(result))
-                LogError("[UnityRHI][DLSS-G] Swapchain Present failed (0x%08X).",
+                LogError("[UnityRHI] DLSS-G: Swapchain Present failed (0x%08X).",
                     static_cast<unsigned>(result));
         }
 
@@ -761,7 +761,7 @@ private:
             const uint64_t real = GetRealPresentCount();
             const double ratio = (real > 0) ? (static_cast<double>(gen) / static_cast<double>(real)) : 0.0;
             LogInfo(
-                "[UnityRHI][DLSS-G] pace: unity=%.2fms eval=%.2fms waitPacer=%.2fms "
+                "[UnityRHI] DLSS-G: pace: unity=%.2fms eval=%.2fms waitPacer=%.2fms "
                 "half=%.2fms ema=%.2fms gen=%llu real=%llu ratio=%.2f",
                 TicksToMs(unityGapTicks),
                 TicksToMs(evaluateTicks),
@@ -837,14 +837,14 @@ private:
 
             if (!WaitForFrameGenerationFence(readyFenceValue))
             {
-                LogError("[UnityRHI][DLSS-G] Timed out waiting for generated-frame GPU work.");
+                LogError("[UnityRHI] DLSS-G: Timed out waiting for generated-frame GPU work.");
             }
             const HRESULT generated =
                 CallRealPresent(0, flags, nullptr, PresentKind::Generated);
             int64_t target = QpcNow();
             if (FAILED(generated))
             {
-                LogError("[UnityRHI][DLSS-G] Present of generated frame failed (0x%08X).",
+                LogError("[UnityRHI] DLSS-G: Present of generated frame failed (0x%08X).",
                     static_cast<unsigned>(generated));
             }
             else
@@ -859,14 +859,14 @@ private:
                 copied = CopyFrameGenerationRetainedReal(real3_.Get(), queue_.Get(), realSlot);
             if (!copied)
             {
-                LogError("[UnityRHI][DLSS-G] Failed to copy retained real frame into the next backbuffer.");
+                LogError("[UnityRHI] DLSS-G: Failed to copy retained real frame into the next backbuffer.");
             }
             else
             {
                 const HRESULT hr = CallRealPresent(0, flags, nullptr, PresentKind::Real);
                 if (FAILED(hr))
                 {
-                    LogError("[UnityRHI][DLSS-G] Present of retained real frame failed (0x%08X).",
+                    LogError("[UnityRHI] DLSS-G: Present of retained real frame failed (0x%08X).",
                         static_cast<unsigned>(hr));
                 }
             }

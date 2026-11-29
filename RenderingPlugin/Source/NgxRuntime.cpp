@@ -45,7 +45,7 @@ void NVSDK_CONV NgxLogCallback(const char* message,
     NVSDK_NGX_Logging_Level, NVSDK_NGX_Feature)
 {
     if (message && *message)
-        LogInfo("[UnityRHI.NGX] %s", message);
+        LogInfo("[UnityRHI] NGX: %s", message);
 }
 
 std::wstring GetModuleDirectory()
@@ -130,7 +130,7 @@ bool InitializeNgx(ID3D12Device* device)
     g_Ngx.initResult = int32_t(result);
     if (NVSDK_NGX_FAILED(result))
     {
-        LogError("[UnityRHI.NGX] Initialization failed (result=0x%08X).",
+        LogError("[UnityRHI] NGX: Initialization failed (result=0x%08X).",
             unsigned(result));
         return false;
     }
@@ -142,7 +142,7 @@ bool InitializeNgx(ID3D12Device* device)
         NVSDK_NGX_D3D12_GetCapabilityParameters(&g_Ngx.capabilities);
     if (NVSDK_NGX_FAILED(capabilityResult) || !g_Ngx.capabilities)
     {
-        LogWarning("[UnityRHI.NGX] Capability query failed (result=0x%08X).",
+        LogWarning("[UnityRHI] NGX: Capability query failed (result=0x%08X).",
             unsigned(capabilityResult));
     }
     else
@@ -170,7 +170,7 @@ bool InitializeNgx(ID3D12Device* device)
             g_Ngx.multiFrameCountMax);
     }
 
-    LogInfo("[UnityRHI.NGX] Direct NGX initialized. DLSS=%d (0x%08X), DLRR=%d (0x%08X), "
+    LogInfo("[UnityRHI] NGX: Direct NGX initialized. DLSS=%d (0x%08X), DLRR=%d (0x%08X), "
             "DLSS-G=%d (0x%08X), MFG max=%u, feature path='%ls'.",
         g_Ngx.dlssAvailable, unsigned(g_Ngx.dlssInitResult),
         g_Ngx.dlrrAvailable, unsigned(g_Ngx.dlrrInitResult),
@@ -189,7 +189,7 @@ void ShutdownNgx()
     g_Ngx.capabilities = nullptr;
     const NVSDK_NGX_Result result = NVSDK_NGX_D3D12_Shutdown1(g_Ngx.device);
     if (NVSDK_NGX_FAILED(result))
-        LogWarning("[UnityRHI.NGX] Shutdown failed (result=0x%08X).", unsigned(result));
+        LogWarning("[UnityRHI] NGX: Shutdown failed (result=0x%08X).", unsigned(result));
     g_Ngx.device = nullptr;
     g_Ngx.initialized = false;
     ResetCapabilities();

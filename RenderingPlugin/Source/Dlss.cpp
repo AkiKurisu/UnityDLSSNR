@@ -96,7 +96,7 @@ private:
         std::scoped_lock ngxLock(NgxMutex());
         const NVSDK_NGX_Result result = NVSDK_NGX_D3D12_ReleaseFeature(m_Handle);
         if (NVSDK_NGX_FAILED(result))
-            LogWarning("[UnityRHI.DLSS] Failed to release instance %d (result=0x%08X).",
+            LogWarning("[UnityRHI] DLSS: Failed to release instance %d (result=0x%08X).",
                 m_Id, unsigned(result));
         m_Handle = nullptr;
     }
@@ -188,7 +188,7 @@ bool DlssInstance::CreateFeature(const wire::DlssDispatchPayload& command,
     g_LastCreateResult.store(int32_t(result), std::memory_order_relaxed);
     if (NVSDK_NGX_FAILED(result) || !m_Handle)
     {
-        LogError("[UnityRHI.DLSS] NGX create failed for instance %d "
+        LogError("[UnityRHI] DLSS: NGX create failed for instance %d "
                  "(result=0x%08X, render=%ux%u, output=%ux%u, mode=%u, preset=%u).",
             m_Id, unsigned(result), renderWidth, renderHeight,
             unsigned(m_OutputWidth), unsigned(m_OutputHeight),
@@ -197,7 +197,7 @@ bool DlssInstance::CreateFeature(const wire::DlssDispatchPayload& command,
         return false;
     }
 
-    LogInfo("[UnityRHI.DLSS] Created NGX SuperSampling instance %d at %ux%u -> %ux%u "
+    LogVerbose("[UnityRHI] DLSS: Created NGX SuperSampling instance %d at %ux%u -> %ux%u "
             "(mode=%u, preset=%u).",
         m_Id, renderWidth, renderHeight,
         unsigned(m_OutputWidth), unsigned(m_OutputHeight),
@@ -219,7 +219,7 @@ bool DlssInstance::Dispatch(const wire::DlssDispatchPayload& command,
     ID3D12Resource* depth = GetResource(command.depth);
     if (!input || !output || !motionVectors || !depth || input == output)
     {
-        LogError("[UnityRHI.DLSS] Instance %d requires four valid resources and distinct color/output.",
+        LogError("[UnityRHI] DLSS: Instance %d requires four valid resources and distinct color/output.",
             m_Id);
         return false;
     }
@@ -260,7 +260,7 @@ bool DlssInstance::Dispatch(const wire::DlssDispatchPayload& command,
     g_LastEvaluateResult.store(int32_t(result), std::memory_order_relaxed);
     if (NVSDK_NGX_FAILED(result))
     {
-        LogError("[UnityRHI.DLSS] NGX evaluate failed for instance %d (result=0x%08X).",
+        LogError("[UnityRHI] DLSS: NGX evaluate failed for instance %d (result=0x%08X).",
             m_Id, unsigned(result));
         if (command.currentWidth == command.outputWidth &&
             command.currentHeight == command.outputHeight)

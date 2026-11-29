@@ -7,6 +7,9 @@
 #include "NRDIntegration.hpp"
 
 #define LOG(msg) UNITY_LOG(s_Log, msg)
+#define LOG_WARNING(msg) UNITY_LOG_WARNING(s_Log, msg)
+#define LOG_ERROR(msg) UNITY_LOG_ERROR(s_Log, msg)
+#include "PluginLog.h"
 
 NrdInstance::NrdInstance(IUnityInterfaces* interfaces, int instanceId, const NrdDenoiserDesc* denoisers, int denoiserCount)
 {
@@ -16,13 +19,13 @@ NrdInstance::NrdInstance(IUnityInterfaces* interfaces, int instanceId, const Nrd
 
     if (denoisers == nullptr || denoiserCount <= 0)
     {
-        LOG(("[NRD Native] id:" + std::to_string(id) + " - NrdInstance created with no denoisers.").c_str());
+        LOG_WARNING(("[UnityRHI] NRD: id:" + std::to_string(id) + " - NrdInstance created with no denoisers.").c_str());
     }
     else
     {
         if (denoiserCount > static_cast<int>(kMaxDenoisersPerInstance))
         {
-            LOG(("[NRD Native] id:" + std::to_string(id) + " - denoiserCount exceeds kMaxDenoisersPerInstance, clamping.").c_str());
+            LOG_WARNING(("[UnityRHI] NRD: id:" + std::to_string(id) + " - denoiserCount exceeds kMaxDenoisersPerInstance, clamping.").c_str());
             denoiserCount = static_cast<int>(kMaxDenoisersPerInstance);
         }
 
@@ -122,7 +125,7 @@ void NrdInstance::DispatchCompute(FrameData* data)
         return;
     if (data->width == 0 || data->height == 0)
     {
-        LOG(("[NRD Native] id:" + std::to_string(id) + " - Invalid texture size, skipping dispatch.").c_str());
+        LOG_VERBOSE(("[UnityRHI] NRD: id:" + std::to_string(id) + " - Invalid texture size, skipping dispatch.").c_str());
         return;
     }
 
@@ -142,11 +145,11 @@ void NrdInstance::DispatchCompute(FrameData* data)
     {
         if (TextureWidth == 0 || TextureHeight == 0)
         {
-            LOG(("[NRD Native] id:" + std::to_string(id) + " - Creating NRD instance for the first time.").c_str());
+            LOG_VERBOSE(("[UnityRHI] NRD: id:" + std::to_string(id) + " - Creating NRD instance for the first time.").c_str());
         }
         else
         {
-            LOG(("[NRD Native] id:" + std::to_string(id) + " - Texture size changed, recreating NRD instance.").c_str());
+            LOG_VERBOSE(("[UnityRHI] NRD: id:" + std::to_string(id) + " - Texture size changed, recreating NRD instance.").c_str());
         }
 
         TextureWidth = data->width;
@@ -155,9 +158,6 @@ void NrdInstance::DispatchCompute(FrameData* data)
         CreateNrd();
         frameIndex = 0;
     }
-
-    // LOG(("[NRD Native] id:" + std::to_string(id) + " - Dispatching NRD compute for frame index " + std::to_string(data->commonSettings.frameIndex) + ".").c_str());
-
 
     data->commonSettings.frameIndex = frameIndex;
     frameIndex++;
@@ -238,7 +238,7 @@ void NrdInstance::CreateNrd()
 
     if (m_Denoisers.empty())
     {
-        LOG(("[NRD Native] id:" + std::to_string(id) + " - CreateNrd() called with empty denoiser list, skipping.").c_str());
+        LOG_WARNING(("[UnityRHI] NRD: id:" + std::to_string(id) + " - CreateNrd() called with empty denoiser list, skipping.").c_str());
         return;
     }
 
@@ -273,11 +273,11 @@ void NrdInstance::CreateNrd()
 
     if (result != nrd::Result::SUCCESS)
     {
-        LOG(("[NRD Native] id:" + std::to_string(id) + " - NRD Integration Init Failed, result=" + std::to_string(static_cast<int>(result)) + ".").c_str());
+        LOG_ERROR(("[UnityRHI] NRD: id:" + std::to_string(id) + " - NRD Integration Init Failed, result=" + std::to_string(static_cast<int>(result)) + ".").c_str());
         throw std::runtime_error("NRD Integration Init Failed");
     }
 
-    LOG(("[NRD Native] id:" + std::to_string(id)
+    LOG_VERBOSE(("[UnityRHI] NRD: id:" + std::to_string(id)
         + " - NRD Instance Created/Updated with " + std::to_string(m_Denoisers.size())
         + " denoiser(s):" + summary).c_str());
 }
@@ -298,5 +298,5 @@ void NrdInstance::release_resources()
 
     m_are_resources_initialized = false;
 
-    LOG(("[NRD Native] id:" + std::to_string(id) + " - NRD Instance Released.").c_str());
+    LOG_VERBOSE(("[UnityRHI] NRD: id:" + std::to_string(id) + " - NRD Instance Released.").c_str());
 }

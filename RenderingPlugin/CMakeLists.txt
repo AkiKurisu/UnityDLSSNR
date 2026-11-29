@@ -211,6 +211,10 @@ target_link_libraries(UnityRHINative PRIVATE
     dxgi
 )
 target_compile_definitions(UnityRHINative PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+option(UNITYRHI_VERBOSE_LOG "Log UnityRHI per-instance lifecycle messages" OFF)
+if(UNITYRHI_VERBOSE_LOG)
+    target_compile_definitions(UnityRHINative PRIVATE UNITYRHI_VERBOSE_LOG)
+endif()
 
 # Unity 2021.3 stops at IUnityGraphicsD3D12v7 and has no public
 # RequestResourceState/NotifyResourceState. That used to be a build variant
@@ -285,7 +289,7 @@ add_library(GfxPluginIllusionRHI SHARED
     "${UNITYRHI_BINDLESS_SRC}/RenderAPI_D3D11.cpp"
     "${UNITYRHI_BINDLESS_SRC}/RenderAPI_D3D12.cpp"
     "${UNITYRHI_BINDLESS_SRC}/D3D12Hook_Offsets.c"
-    "${UNITYRHI_BINDLESS_SRC}/UAL/UnityLog.cpp"
+    IllusionRhiLog.cpp
     "${UNITYRHI_BINDLESS_SRC}/RenderingPlugin.def"
     "${UNITYRHI_MINHOOK_SRC}/src/hook.c"
     "${UNITYRHI_MINHOOK_SRC}/src/buffer.c"
@@ -305,6 +309,10 @@ target_include_directories(GfxPluginIllusionRHI PRIVATE
     "${UNITYRHI_DIRECTX_HEADERS}/include/directx"
     "${UNITYRHI_DIRECTX_HEADERS}/include")
 target_compile_definitions(GfxPluginIllusionRHI PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX USE_MINHOOK)
+option(ILLUSIONRHI_VERBOSE_LOG "Log GfxPluginIllusionRHI lifecycle and timing messages" OFF)
+if(ILLUSIONRHI_VERBOSE_LOG)
+    target_compile_definitions(GfxPluginIllusionRHI PRIVATE ILLUSIONRHI_VERBOSE_LOG)
+endif()
 target_compile_options(GfxPluginIllusionRHI PRIVATE /utf-8 /FS)
 target_link_libraries(GfxPluginIllusionRHI PRIVATE d3d12 d3d11 dxgi dxguid opengl32)
 unityrhi_link_nvapi(GfxPluginIllusionRHI)
@@ -351,6 +359,10 @@ target_include_directories(NRIPlugin PRIVATE
 )
 target_compile_definitions(NRIPlugin PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 target_compile_options(NRIPlugin PRIVATE /utf-8 /FS)
+option(NRIPLUGIN_VERBOSE_LOG "Log NRIPlugin instance and device lifecycle messages" OFF)
+if(NRIPLUGIN_VERBOSE_LOG)
+    target_compile_definitions(NRIPlugin PRIVATE NRIPLUGIN_VERBOSE_LOG)
+endif()
 target_link_libraries(NRIPlugin PRIVATE
     NRD
     NRI

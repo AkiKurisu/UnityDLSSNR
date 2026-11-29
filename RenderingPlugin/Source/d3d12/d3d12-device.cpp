@@ -898,18 +898,18 @@ void Device::GarbageCollect()
 void Device::ReportLiveResources()
 {
     std::lock_guard<std::mutex> lock(m_Mutex);
-    LogInfo("[UnityRHI] Live resources: %zu live, %zu pending release, retired instance=%llu.",
+    LogWarning("[UnityRHI] Live resources: %zu live, %zu pending release, retired instance=%llu.",
         m_liveResources.size(), m_pendingReleases.size(),
         static_cast<unsigned long long>(CompletedLifetimeInstance()));
     for (RhiResource* resource : m_liveResources)
     {
-        LogInfo("[UnityRHI]   live %s '%s' (lastUseFence=%llu)",
+        LogWarning("[UnityRHI]   live %s '%s' (lastUseFence=%llu)",
             KindName(resource->kind), resource->debugName.c_str(),
             static_cast<unsigned long long>(resource->lastUseFenceValue));
     }
     for (auto& [fence, resource] : m_pendingReleases)
     {
-        LogInfo("[UnityRHI]   pending %s '%s' (releaseFence=%llu)",
+        LogWarning("[UnityRHI]   pending %s '%s' (releaseFence=%llu)",
             KindName(resource->kind), resource->debugName.c_str(),
             static_cast<unsigned long long>(fence));
     }

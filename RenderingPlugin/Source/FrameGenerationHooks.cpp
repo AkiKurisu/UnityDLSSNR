@@ -126,7 +126,7 @@ HRESULT PresentWithoutInsertion(
         if (!logged)
         {
             logged = true;
-            LogWarning("[UnityRHI][DLSS-G] 2x insertion requires the FG swapchain proxy; "
+            LogWarning("[UnityRHI] DLSS-G: 2x insertion requires the FG swapchain proxy; "
                 "falling back to single Present (replace).");
         }
         action = FrameGenerationPresentAction::Replace;
@@ -135,7 +135,7 @@ HRESULT PresentWithoutInsertion(
     const HRESULT result = CallOriginalPresent(
         swapChain, syncInterval, flags, present, present1, parameters);
     if (FAILED(result))
-        LogError("[UnityRHI][DLSS-G] Fallback swapchain Present failed (0x%08X).",
+        LogError("[UnityRHI] DLSS-G: Fallback swapchain Present failed (0x%08X).",
             static_cast<unsigned>(result));
     return result;
 }
@@ -189,7 +189,7 @@ void AdoptFallback(IDXGISwapChain* swapChain, IUnknown* queueObject)
     g_Hooks.queue = queue;
     PatchPresentLocked(swapChain);
     if (firstPresentHook && g_Hooks.presentSlot)
-        LogInfo("[UnityRHI][DLSS-G] Hooked IDXGISwapChain::Present/Present1 (no extra Present; "
+        LogInfo("[UnityRHI] DLSS-G: Hooked IDXGISwapChain::Present/Present1 (no extra Present; "
             "2x insertion needs the FG proxy created at swapchain construction).");
 }
 
@@ -201,7 +201,7 @@ HRESULT TryWrapCreatedSwapChain1(
         created, queueObject, unityBufferCount, wrapped);
     if (FAILED(hr) || !wrapped || !*wrapped)
     {
-        LogError("[UnityRHI][DLSS-G] Failed to wrap swapchain as FG proxy (0x%08X).",
+        LogError("[UnityRHI] DLSS-G: Failed to wrap swapchain as FG proxy (0x%08X).",
             static_cast<unsigned>(hr));
         return FAILED(hr) ? hr : E_FAIL;
     }
@@ -253,7 +253,7 @@ HRESULT STDMETHODCALLTYPE HookedCreateSwapChain(
         created->Release();
     }
 
-    LogWarning("[UnityRHI][DLSS-G] FG proxy wrap failed for CreateSwapChain; "
+    LogWarning("[UnityRHI] DLSS-G: FG proxy wrap failed for CreateSwapChain; "
         "creating Unity's original BufferCount=%u.", unityCount);
     return original(factory, device, desc, swapChain);
 }
@@ -279,7 +279,7 @@ HRESULT STDMETHODCALLTYPE HookedCreateSwapChainForHwnd(
     const UINT unityCount = desc->BufferCount;
     DXGI_SWAP_CHAIN_DESC1 realDesc = *desc;
     realDesc.BufferCount = RealBufferCount(unityCount);
-    LogInfo("[UnityRHI][DLSS-G] CreateSwapChainForHwnd: Unity BufferCount=%u, "
+    LogInfo("[UnityRHI] DLSS-G: CreateSwapChainForHwnd: Unity BufferCount=%u, "
         "real swapchain BufferCount=%u (hidden from Unity).",
         unityCount, realDesc.BufferCount);
 
@@ -298,7 +298,7 @@ HRESULT STDMETHODCALLTYPE HookedCreateSwapChainForHwnd(
         created->Release();
     }
 
-    LogWarning("[UnityRHI][DLSS-G] FG proxy wrap failed; creating Unity's original BufferCount=%u.",
+    LogWarning("[UnityRHI] DLSS-G: FG proxy wrap failed; creating Unity's original BufferCount=%u.",
         unityCount);
     return original(factory, device, hwnd, desc, fullscreenDesc, restrictToOutput, swapChain);
 }
@@ -347,7 +347,7 @@ bool InstallFrameGenerationHooks()
     const HRESULT hr = CreateDXGIFactory1(IID_PPV_ARGS(&factory));
     if (FAILED(hr))
     {
-        LogError("[UnityRHI][DLSS-G] CreateDXGIFactory1 for early hook failed (0x%08X).",
+        LogError("[UnityRHI] DLSS-G: CreateDXGIFactory1 for early hook failed (0x%08X).",
             static_cast<unsigned>(hr));
         return false;
     }
@@ -370,12 +370,12 @@ bool InstallFrameGenerationHooks()
         RestoreSlot(g_Hooks.createSwapChainForHwndSlot,
             g_Hooks.createSwapChainForHwnd,
             reinterpret_cast<void*>(&HookedCreateSwapChainForHwnd));
-        LogError("[UnityRHI][DLSS-G] Failed to patch DXGI factory vtable.");
+        LogError("[UnityRHI] DLSS-G: Failed to patch DXGI factory vtable.");
         return false;
     }
 
     g_Hooks.factoryInstalled = true;
-    LogInfo("[UnityRHI][DLSS-G] Installed early DXGI factory hooks (Player only).");
+    LogInfo("[UnityRHI] DLSS-G: Installed early DXGI factory hooks (Player only).");
     return true;
 }
 
@@ -387,7 +387,7 @@ void AdoptFrameGenerationSwapChain(
     if (IsFrameGenerationSwapChainProxy(swapChain))
     {
         SetFrameGenerationProxyPresentQueue(swapChain, presentQueue);
-        LogInfo("[UnityRHI][DLSS-G] Adopted FG proxy swapchain (Unity Present stays 1:1).");
+        LogInfo("[UnityRHI] DLSS-G: Adopted FG proxy swapchain (Unity Present stays 1:1).");
         return;
     }
     AdoptFallback(swapChain, presentQueue);

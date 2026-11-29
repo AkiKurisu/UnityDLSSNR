@@ -5,6 +5,8 @@
 
 
 #define LOG(msg) UNITY_LOG(s_Log, msg)
+#define LOG_ERROR(msg) UNITY_LOG_ERROR(s_Log, msg)
+#include "PluginLog.h"
 
 static inline uint64_t CreateDLSRDescriptorKey(uint64_t texturePtr, bool isStorage)
 {
@@ -72,7 +74,7 @@ void DLSRInstance::DispatchCompute(DLSRFrameData* data)
 
     if (data->outputWidth == 0 || data->outputHeight == 0)
     {
-        LOG(("[DLSR] id:" + std::to_string(id) + " - Invalid texture size, skipping dispatch.").c_str());
+        LOG_VERBOSE(("[UnityRHI] DLSR: id:" + std::to_string(id) + " - Invalid texture size, skipping dispatch.").c_str());
         return;
     }
 
@@ -95,9 +97,9 @@ void DLSRInstance::DispatchCompute(DLSRFrameData* data)
     if (needRecreate)
     {
         if (TextureWidth == 0 || TextureHeight == 0)
-            LOG(("[DLSR] id:" + std::to_string(id) + " - Creating DLSR instance for the first time.").c_str());
+            LOG_VERBOSE(("[UnityRHI] DLSR: id:" + std::to_string(id) + " - Creating DLSR instance for the first time.").c_str());
         else
-            LOG(("[DLSR] id:" + std::to_string(id) + " - Parameters changed, recreating DLSR instance.").c_str());
+            LOG_VERBOSE(("[UnityRHI] DLSR: id:" + std::to_string(id) + " - Parameters changed, recreating DLSR instance.").c_str());
 
         TextureWidth  = data->outputWidth;
         TextureHeight = data->outputHeight;
@@ -127,17 +129,17 @@ void DLSRInstance::DispatchCompute(DLSRFrameData* data)
         nri::Result r = rs.GetNriUpScaler().CreateUpscaler(*rs.GetNriDevice(), upscalerDesc, m_DLSR);
         if (r != nri::Result::SUCCESS)
         {
-            LOG(("[DLSR] Failed to create DLSR Upscaler. Error code: " + std::to_string(static_cast<int>(r))).c_str());
+            LOG_ERROR(("[UnityRHI] DLSR: Failed to create DLSR Upscaler. Error code: " + std::to_string(static_cast<int>(r))).c_str());
         }
         else
         {
-            LOG("[DLSR] DLSR Upscaler created successfully.");
+            LOG_VERBOSE("[UnityRHI] DLSR: DLSR Upscaler created successfully.");
         }
 
         nri::UpscalerProps upscalerProps = {};
         rs.GetNriUpScaler().GetUpscalerProps(*m_DLSR, upscalerProps);
 
-        LOG(("[DLSR] id:" + std::to_string(id) + " - Render resolution: " +
+        LOG_VERBOSE(("[UnityRHI] DLSR: id:" + std::to_string(id) + " - Render resolution: " +
              std::to_string(upscalerProps.renderResolution.w) + "x" + std::to_string(upscalerProps.renderResolution.h) +
              ", Upscale resolution: " + std::to_string(upscalerProps.upscaleResolution.w) + "x" + std::to_string(upscalerProps.upscaleResolution.h) +
              ", MipBias: " + std::to_string(upscalerProps.mipBias))
@@ -194,5 +196,5 @@ void DLSRInstance::release_resources()
 
     m_are_resources_initialized = false;
 
-    LOG(("[DLSR] id:" + std::to_string(id) + " - DLSR Instance Released.").c_str());
+    LOG_VERBOSE(("[UnityRHI] DLSR: id:" + std::to_string(id) + " - DLSR Instance Released.").c_str());
 }

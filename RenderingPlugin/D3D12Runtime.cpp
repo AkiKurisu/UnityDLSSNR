@@ -45,7 +45,7 @@ bool Apply(decltype(&D3D12GetInterface) getInterface, const std::wstring& direct
     HRESULT hr = getInterface(CLSID_D3D12SDKConfiguration, IID_PPV_ARGS(&configuration));
     if (FAILED(hr))
     {
-        UnityLog::LogWarning("[IllusionRHI] D3D12 runtime selection is not supported by this system (hr=0x%08lX).\n", static_cast<unsigned long>(hr));
+        UnityLog::LogWarning("D3D12 runtime selection is not supported by this system (hr=0x%08lX).\n", static_cast<unsigned long>(hr));
         return false;
     }
     const std::string path = Narrow(directory);
@@ -56,11 +56,11 @@ bool Apply(decltype(&D3D12GetInterface) getInterface, const std::wstring& direct
     if (FAILED(hr))
     {
         configuration->FreeUnusedSDKs();
-        UnityLog::LogWarning("[IllusionRHI] Could not select D3D12 runtime %u from '%s' (hr=0x%08lX).\n",
+        UnityLog::LogWarning("Could not select D3D12 runtime %u from '%s' (hr=0x%08lX).\n",
             kShippedSdkVersion, path.c_str(), static_cast<unsigned long>(hr));
         return false;
     }
-    UnityLog::Log("[IllusionRHI] Selected D3D12 runtime %u from '%s'.\n", kShippedSdkVersion, path.c_str());
+    UnityLog::Log("Selected D3D12 runtime %u from '%s'.\n", kShippedSdkVersion, path.c_str());
     return true;
 }
 }
@@ -75,7 +75,7 @@ void SelectShippedD3D12Runtime()
 
     if (GetModuleHandleW(L"D3D12Core.dll") != nullptr)
     {
-        UnityLog::LogWarning("[IllusionRHI] A D3D12 runtime was loaded before this plugin; the shipped runtime %u is not used. Restart the Editor.\n",
+        UnityLog::LogWarning("A D3D12 runtime was loaded before this plugin; the shipped runtime %u is not used. Restart the Editor.\n",
             kShippedSdkVersion);
         return;
     }
@@ -83,12 +83,12 @@ void SelectShippedD3D12Runtime()
     auto getInterface = d3d12 ? reinterpret_cast<decltype(&D3D12GetInterface)>(GetProcAddress(d3d12, "D3D12GetInterface")) : nullptr;
     if (!getInterface)
     {
-        UnityLog::LogWarning("[IllusionRHI] This system's D3D12 cannot select a runtime; the shipped runtime %u is not used.\n", kShippedSdkVersion);
+        UnityLog::LogWarning("This system's D3D12 cannot select a runtime; the shipped runtime %u is not used.\n", kShippedSdkVersion);
         return;
     }
     // Players flatten native plugins, so the runtime may sit beside this plugin instead of in its D3D12 folder.
     const std::wstring directory = ModuleDirectory();
     if (directory.empty() || Apply(getInterface, directory + L"D3D12\\") || Apply(getInterface, directory))
         return;
-    UnityLog::LogWarning("[IllusionRHI] The shipped D3D12 runtime %u was not found beside '%s'.\n", kShippedSdkVersion, Narrow(directory).c_str());
+    UnityLog::LogWarning("The shipped D3D12 runtime %u was not found beside '%s'.\n", kShippedSdkVersion, Narrow(directory).c_str());
 }

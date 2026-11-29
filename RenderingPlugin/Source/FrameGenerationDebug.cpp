@@ -206,7 +206,7 @@ bool EnsureFeatureLocked(
     ReleaseFeatureLocked();
     if (!SupportsTypedUavStore(g_Fg.device.Get(), format))
     {
-        LogError("[UnityRHI][DLSS-G] Backbuffer format %u does not support typed UAV stores.",
+        LogError("[UnityRHI] DLSS-G: Backbuffer format %u does not support typed UAV stores.",
             static_cast<unsigned>(format));
         return false;
     }
@@ -229,7 +229,7 @@ bool EnsureFeatureLocked(
         IID_PPV_ARGS(&g_Fg.output));
     if (FAILED(hr))
     {
-        LogError("[UnityRHI][DLSS-G] Failed to create interpolated-frame texture (0x%08X).",
+        LogError("[UnityRHI] DLSS-G: Failed to create interpolated-frame texture (0x%08X).",
             static_cast<unsigned>(hr));
         return false;
     }
@@ -243,7 +243,7 @@ bool EnsureFeatureLocked(
             IID_PPV_ARGS(&g_Fg.outputReal[i]));
         if (FAILED(hr))
         {
-            LogError("[UnityRHI][DLSS-G] Failed to create retained real-frame texture %u (0x%08X).",
+            LogError("[UnityRHI] DLSS-G: Failed to create retained real-frame texture %u (0x%08X).",
                 i, static_cast<unsigned>(hr));
             ReleaseFeatureLocked();
             return false;
@@ -257,7 +257,7 @@ bool EnsureFeatureLocked(
     g_Fg.parameters = CreateNgxFeatureParameters();
     if (!g_Fg.parameters)
     {
-        LogError("[UnityRHI][DLSS-G] Failed to allocate feature parameters.");
+        LogError("[UnityRHI] DLSS-G: Failed to allocate feature parameters.");
         ReleaseFeatureLocked();
         return false;
     }
@@ -278,7 +278,7 @@ bool EnsureFeatureLocked(
     }
     if (NVSDK_NGX_FAILED(result))
     {
-        LogError("[UnityRHI][DLSS-G] Feature creation failed (0x%08X).",
+        LogError("[UnityRHI] DLSS-G: Feature creation failed (0x%08X).",
             static_cast<unsigned>(result));
         ReleaseFeatureLocked();
         return false;
@@ -292,7 +292,7 @@ bool EnsureFeatureLocked(
     g_Fg.outputIsShaderResource = false;
     g_Fg.outputRealWriteIndex = 0;
     g_Fg.forceReset = true;
-    LogInfo("[UnityRHI][DLSS-G] Created NGX frame-generation feature: color=%ux%u format=%u render=%ux%u (2x real buffers).",
+    LogInfo("[UnityRHI] DLSS-G: Created NGX frame-generation feature: color=%ux%u format=%u render=%ux%u (2x real buffers).",
         g_Fg.featureColorWidth, g_Fg.featureColorHeight,
         static_cast<unsigned>(format), in.renderWidth, in.renderHeight);
     return true;
@@ -334,7 +334,7 @@ bool InitializeFrameGeneration(ID3D12Device* device)
     {
         if (SUCCEEDED(hr))
             hr = HRESULT_FROM_WIN32(GetLastError());
-        LogError("[UnityRHI][DLSS-G] Failed to initialize frame-generation command context (0x%08X).",
+        LogError("[UnityRHI] DLSS-G: Failed to initialize frame-generation command context (0x%08X).",
             static_cast<unsigned>(hr));
         for (auto& context : g_Fg.commandContexts)
         {
@@ -345,7 +345,7 @@ bool InitializeFrameGeneration(ID3D12Device* device)
         g_Fg.device.Reset();
         return false;
     }
-    LogInfo("[UnityRHI][DLSS-G] Frame generation initialized with %u command contexts.",
+    LogInfo("[UnityRHI] DLSS-G: Frame generation initialized with %u command contexts.",
         kCommandContextCount);
     return true;
 }
@@ -391,7 +391,7 @@ void SetFrameGenerationEnabled(bool enabled)
         std::lock_guard lock(g_Fg.mutex);
         g_Fg.forceReset = true;
     }
-    LogInfo("[UnityRHI][DLSS-G] Frame generation %s.", enabled ? "enabled" : "disabled");
+    LogInfo("[UnityRHI] DLSS-G: Frame generation %s.", enabled ? "enabled" : "disabled");
 }
 
 bool IsFrameGenerationEnabled()
@@ -661,7 +661,7 @@ FrameGenerationPresentAction EvaluateFrameGeneration(
                 }
                 if (NVSDK_NGX_FAILED(result))
                 {
-                    LogError("[UnityRHI][DLSS-G] Evaluate failed for frame %llu (0x%08X).",
+                    LogError("[UnityRHI] DLSS-G: Evaluate failed for frame %llu (0x%08X).",
                         static_cast<unsigned long long>(g_Fg.inputs.frameId),
                         static_cast<unsigned>(result));
                     commandList->Close();

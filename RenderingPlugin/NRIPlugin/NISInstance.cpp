@@ -5,6 +5,8 @@
 
 
 #define LOG(msg) UNITY_LOG(s_Log, msg)
+#define LOG_ERROR(msg) UNITY_LOG_ERROR(s_Log, msg)
+#include "PluginLog.h"
 
 static inline uint64_t CreateNISDescriptorKey(uint64_t texturePtr, bool isStorage)
 {
@@ -72,7 +74,7 @@ void NISInstance::DispatchCompute(NISFrameData* data)
 
     if (data->outputWidth == 0 || data->outputHeight == 0)
     {
-        LOG(("[NIS] id:" + std::to_string(id) + " - Invalid texture size, skipping dispatch.").c_str());
+        LOG_VERBOSE(("[UnityRHI] NIS: id:" + std::to_string(id) + " - Invalid texture size, skipping dispatch.").c_str());
         return;
     }
 
@@ -93,9 +95,9 @@ void NISInstance::DispatchCompute(NISFrameData* data)
     if (needRecreate)
     {
         if (TextureWidth == 0 || TextureHeight == 0)
-            LOG(("[NIS] id:" + std::to_string(id) + " - Creating NIS instance for the first time.").c_str());
+            LOG_VERBOSE(("[UnityRHI] NIS: id:" + std::to_string(id) + " - Creating NIS instance for the first time.").c_str());
         else
-            LOG(("[NIS] id:" + std::to_string(id) + " - Resolution changed, recreating NIS instance.").c_str());
+            LOG_VERBOSE(("[UnityRHI] NIS: id:" + std::to_string(id) + " - Resolution changed, recreating NIS instance.").c_str());
 
         TextureWidth  = data->outputWidth;
         TextureHeight = data->outputHeight;
@@ -116,19 +118,19 @@ void NISInstance::DispatchCompute(NISFrameData* data)
         nri::Result r = rs.GetNriUpScaler().CreateUpscaler(*rs.GetNriDevice(), upscalerDesc, m_NIS);
         if (r != nri::Result::SUCCESS)
         {
-            LOG(("[NIS] Failed to create NIS Upscaler. Error code: " + std::to_string(static_cast<int>(r))).c_str());
+            LOG_ERROR(("[UnityRHI] NIS: Failed to create NIS Upscaler. Error code: " + std::to_string(static_cast<int>(r))).c_str());
             RenderSystem::Get().GetNriCore().DestroyCommandBuffer(nriCmdBuffer);
             return;
         }
         else
         {
-            LOG("[NIS] NIS Upscaler created successfully.");
+            LOG_VERBOSE("[UnityRHI] NIS: NIS Upscaler created successfully.");
         }
     }
 
     if (!m_NIS)
     {
-        LOG(("[NIS] id:" + std::to_string(id) + " - m_NIS is null, skipping dispatch.").c_str());
+        LOG_VERBOSE(("[UnityRHI] NIS: id:" + std::to_string(id) + " - m_NIS is null, skipping dispatch.").c_str());
         RenderSystem::Get().GetNriCore().DestroyCommandBuffer(nriCmdBuffer);
         return;
     }
@@ -185,5 +187,5 @@ void NISInstance::release_resources()
 
     m_are_resources_initialized = false;
 
-    LOG(("[NIS] id:" + std::to_string(id) + " - NIS Instance Released.").c_str());
+    LOG_VERBOSE(("[UnityRHI] NIS: id:" + std::to_string(id) + " - NIS Instance Released.").c_str());
 }

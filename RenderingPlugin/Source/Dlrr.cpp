@@ -94,7 +94,7 @@ private:
         std::scoped_lock ngxLock(NgxMutex());
         const NVSDK_NGX_Result result = NVSDK_NGX_D3D12_ReleaseFeature(m_Handle);
         if (NVSDK_NGX_FAILED(result))
-            LogWarning("[UnityRHI.DLRR] Failed to release instance %d (result=0x%08X).",
+            LogWarning("[UnityRHI] DLRR: Failed to release instance %d (result=0x%08X).",
                 m_Id, unsigned(result));
         m_Handle = nullptr;
     }
@@ -160,7 +160,7 @@ bool DlrrInstance::CreateFeature(const wire::DlrrDispatchPayload& command,
         commandList, kNodeMask, kNodeMask, &m_Handle, m_Parameters, &params);
     if (NVSDK_NGX_FAILED(result) || !m_Handle)
     {
-        LogError("[UnityRHI.DLRR] Direct NGX create failed for instance %d "
+        LogError("[UnityRHI] DLRR: Direct NGX create failed for instance %d "
                  "(result=0x%08X, render=%ux%u, output=%ux%u, mode=%u, preset=%u).",
             m_Id, unsigned(result), renderWidth, renderHeight,
             unsigned(m_OutputWidth), unsigned(m_OutputHeight),
@@ -169,7 +169,7 @@ bool DlrrInstance::CreateFeature(const wire::DlrrDispatchPayload& command,
         return false;
     }
 
-    LogInfo("[UnityRHI.DLRR] Created direct NGX instance %d at %ux%u -> %ux%u "
+    LogVerbose("[UnityRHI] DLRR: Created direct NGX instance %d at %ux%u -> %ux%u "
             "(mode=%u, preset=%u).",
         m_Id, renderWidth, renderHeight,
         unsigned(m_OutputWidth), unsigned(m_OutputHeight),
@@ -196,7 +196,7 @@ bool DlrrInstance::Dispatch(const wire::DlrrDispatchPayload& command,
     if (!input || !output || !motionVectors || !depth || !diffuseAlbedo ||
         !specularAlbedo || !normalRoughness || !specularMotion)
     {
-        LogError("[UnityRHI.DLRR] Instance %d has an invalid direct-NGX resource.", m_Id);
+        LogError("[UnityRHI] DLRR: Instance %d has an invalid direct-NGX resource.", m_Id);
         return false;
     }
 
@@ -238,7 +238,7 @@ bool DlrrInstance::Dispatch(const wire::DlrrDispatchPayload& command,
         commandList, m_Handle, m_Parameters, &params);
     if (NVSDK_NGX_FAILED(result))
     {
-        LogError("[UnityRHI.DLRR] Direct NGX evaluate failed for instance %d "
+        LogError("[UnityRHI] DLRR: Direct NGX evaluate failed for instance %d "
                  "(result=0x%08X).", m_Id, unsigned(result));
         return false;
     }

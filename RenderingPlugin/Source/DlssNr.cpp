@@ -114,7 +114,7 @@ void ReleaseNgxHandle(NVSDK_NGX_Handle* handle, int32_t instanceId)
         return;
     const int32_t result = ReleaseDlssNrFeature(handle);
     if (NVSDK_NGX_FAILED(static_cast<NVSDK_NGX_Result>(result)))
-        LogWarning("[UnityRHI.DLSSNR] Release failed for instance %d (result=0x%08X).",
+        LogWarning("[UnityRHI] DLSSNR: Release failed for instance %d (result=0x%08X).",
             instanceId, unsigned(result));
 }
 
@@ -178,7 +178,7 @@ void DlssNrInstance::QueuePendingRelease(NVSDK_NGX_Handle* handle, uint32_t last
     if (!handle)
         return;
     s_PendingReleases.push_back({handle, lastUseInstance, instanceId});
-    LogInfo("[UnityRHI.DLSSNR] Deferred feature 18 release for instance %d until lifetime %u retires.",
+    LogVerbose("[UnityRHI] DLSSNR: Deferred feature 18 release for instance %d until lifetime %u retires.",
         instanceId, unsigned(lastUseInstance));
 }
 
@@ -237,7 +237,7 @@ bool DlssNrInstance::Create(const wire::DlssNrDispatchPayload& command,
     g_LastCreateResult.store(result, std::memory_order_relaxed);
     if (NVSDK_NGX_FAILED(static_cast<NVSDK_NGX_Result>(result)) || !m_Handle)
     {
-        LogError("[UnityRHI.DLSSNR] Feature 18 create failed for instance %d "
+        LogError("[UnityRHI] DLSSNR: Feature 18 create failed for instance %d "
                  "(result=0x%08X, %ux%u -> %ux%u, upscaling=%u, preset=%u).",
             m_Id, unsigned(result), unsigned(m_InputWidth), unsigned(m_InputHeight),
             unsigned(m_OutputWidth), unsigned(m_OutputHeight),
@@ -245,7 +245,7 @@ bool DlssNrInstance::Create(const wire::DlssNrDispatchPayload& command,
         m_Handle = nullptr;
         return false;
     }
-    LogInfo("[UnityRHI.DLSSNR] Created feature 18 instance %d (%ux%u -> %ux%u).",
+    LogVerbose("[UnityRHI] DLSSNR: Created feature 18 instance %d (%ux%u -> %ux%u).",
         m_Id, unsigned(m_InputWidth), unsigned(m_InputHeight),
         unsigned(m_OutputWidth), unsigned(m_OutputHeight));
     return true;
@@ -263,7 +263,7 @@ bool DlssNrInstance::Dispatch(const wire::DlssNrDispatchPayload& command,
     ID3D12Resource* depth = GetResource(command.depth);
     if (!color || !output || !motionVectors || !depth || color == output)
     {
-        LogError("[UnityRHI.DLSSNR] Instance %d requires four valid resources and distinct color/output.", m_Id);
+        LogError("[UnityRHI] DLSSNR: Instance %d requires four valid resources and distinct color/output.", m_Id);
         return false;
     }
     if (!m_Handle || m_InputWidth != command.inputWidth ||
@@ -317,7 +317,7 @@ bool DlssNrInstance::Dispatch(const wire::DlssNrDispatchPayload& command,
     g_LastEvaluateResult.store(result, std::memory_order_relaxed);
     if (NVSDK_NGX_FAILED(static_cast<NVSDK_NGX_Result>(result)))
     {
-        LogError("[UnityRHI.DLSSNR] Evaluate failed for instance %d (result=0x%08X).",
+        LogError("[UnityRHI] DLSSNR: Evaluate failed for instance %d (result=0x%08X).",
             m_Id, unsigned(result));
         // Keep the display path valid: post already wrote LDR into Color, and the
         // engine presents Output. Without this copy the screen shows uncleared UAV garbage.

@@ -232,7 +232,7 @@ bool Resolve(T& target, const char* name)
 {
     target = reinterpret_cast<T>(GetProcAddress(g_Runtime.module, name));
     if (!target)
-        LogError("[UnityRHI.DLSSNR] Missing runtime export '%s'.", name);
+        LogError("[UnityRHI] DLSSNR: Missing runtime export '%s'.", name);
     return target != nullptr;
 }
 
@@ -271,7 +271,7 @@ bool InitializeDlssNrRuntime(ID3D12Device* device)
     if (!g_Runtime.module)
     {
         g_Runtime.initResult = kRuntimeUnavailable;
-        LogWarning("[UnityRHI.DLSSNR] Runtime not loaded from '%ls' (Win32=%lu).",
+        LogWarning("[UnityRHI] DLSSNR: Runtime not loaded from '%ls' (Win32=%lu).",
             dllPath.c_str(), GetLastError());
         return false;
     }
@@ -291,12 +291,12 @@ bool InitializeDlssNrRuntime(ID3D12Device* device)
 
     if (!HookSnippetGetModuleFileNameW())
     {
-        LogWarning("[UnityRHI.DLSSNR] Failed to make signed-feature GetModuleFileNameW IAT writable.");
+        LogWarning("[UnityRHI] DLSSNR: Failed to make signed-feature GetModuleFileNameW IAT writable.");
         UnloadSnippet();
         g_Runtime.initResult = kRuntimeUnavailable;
         return false;
     }
-    LogInfo("[UnityRHI.DLSSNR] Installed GetModuleFileNameW IAT hook for NGX caller check.");
+    LogInfo("[UnityRHI] DLSSNR: Installed GetModuleFileNameW IAT hook for NGX caller check.");
 
     const std::wstring appData = GetApplicationDataDirectory();
     const NVSDK_NGX_Result result = g_Runtime.init(kApplicationId, appData.c_str(),
@@ -304,7 +304,7 @@ bool InitializeDlssNrRuntime(ID3D12Device* device)
     g_Runtime.initResult = int32_t(result);
     if (NVSDK_NGX_FAILED(result))
     {
-        LogWarning("[UnityRHI.DLSSNR] Snippet initialization failed (result=0x%08X).",
+        LogWarning("[UnityRHI] DLSSNR: Snippet initialization failed (result=0x%08X).",
             unsigned(result));
         UnloadSnippet();
         return false;
@@ -312,7 +312,7 @@ bool InitializeDlssNrRuntime(ID3D12Device* device)
 
     g_Runtime.device = device;
     g_Runtime.initialized = true;
-    LogInfo("[UnityRHI.DLSSNR] Signed snippet initialized (feature=18, SDK=0x15)." );
+    LogInfo("[UnityRHI] DLSSNR: Signed snippet initialized (feature=18, SDK=0x15)." );
     return true;
 }
 
@@ -323,7 +323,7 @@ void ShutdownDlssNrRuntime()
     {
         const NVSDK_NGX_Result result = g_Runtime.shutdown(g_Runtime.device);
         if (NVSDK_NGX_FAILED(result))
-            LogWarning("[UnityRHI.DLSSNR] Shutdown failed (result=0x%08X).", unsigned(result));
+            LogWarning("[UnityRHI] DLSSNR: Shutdown failed (result=0x%08X).", unsigned(result));
     }
     g_Runtime.device = nullptr;
     g_Runtime.initialized = false;

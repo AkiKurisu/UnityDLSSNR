@@ -172,7 +172,7 @@ bool InstallAccelerationStructureHooks(ID3D12Device5* device)
         !Hook(listMethods[IllusionRhiBuildAccelerationStructureSlot], reinterpret_cast<void*>(&Build), reinterpret_cast<void**>(&originalBuild)) ||
         !Hook(listMethods[IllusionRhiCopyAccelerationStructureSlot], reinterpret_cast<void*>(&Copy), reinterpret_cast<void**>(&originalCopy)))
     {
-        UnityLog::LogError("[IllusionRHI] Acceleration structure build hooks could not be installed.\n");
+        UnityLog::LogError("Acceleration structure build hooks could not be installed.\n");
         return false;
     }
     return true;

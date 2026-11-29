@@ -2,6 +2,8 @@
 #include "D3D12HeapHook.h"
 
 #define LOG(msg) UNITY_LOG(s_Log, msg)
+#define LOG_ERROR(msg) UNITY_LOG_ERROR(s_Log, msg)
+#include "PluginLog.h"
 
 RenderSystem& RenderSystem::Get()
 {
@@ -20,7 +22,7 @@ void RenderSystem::Initialize(IUnityInterfaces* interfaces)
 
     if (!s_d3d12)
     {
-        LOG("[NRD Native] IUnityGraphicsD3D12v7 not available, skipping initialization.");
+        LOG_ERROR("[UnityRHI] NRD: IUnityGraphicsD3D12v7 not available, skipping initialization.");
         return;
     }
     device = s_d3d12->GetDevice();
@@ -49,7 +51,7 @@ void RenderSystem::Initialize(IUnityInterfaces* interfaces)
     nri::Result result = nriCreateDeviceFromD3D12Device(deviceDesc, m_NriDevice);
     if (result != nri::Result::SUCCESS)
     {
-        LOG("[NRD Native] Failed to create NRI device from D3D12");
+        LOG_ERROR("[UnityRHI] NRD: Failed to create NRI device from D3D12");
         return;
     }
 
@@ -66,7 +68,7 @@ void RenderSystem::Initialize(IUnityInterfaces* interfaces)
 
     m_are_resources_initialized = true;
 
-    LOG("[NRD Native] RenderSystem Initialized.");
+    LOG_VERBOSE("[UnityRHI] NRD: RenderSystem Initialized.");
 }
 
 void RenderSystem::Shutdown()
@@ -85,7 +87,7 @@ void RenderSystem::Shutdown()
 
     m_are_resources_initialized = false;
 
-    LOG("[NRD Native] RenderSystem Shutdown completed.");
+    LOG_VERBOSE("[UnityRHI] NRD: RenderSystem Shutdown completed.");
 }
 
 void RenderSystem::Release(nri::Texture* texture)
@@ -113,7 +115,7 @@ void RenderSystem::ProcessDeviceEvent(UnityGfxDeviceEventType type, IUnityInterf
         s_d3d12 = interfaces->Get<IUnityGraphicsD3D12v7>();
         s_Log = interfaces->Get<IUnityLog>();
 
-        LOG("[NRD Native] ProcessDeviceEvent kUnityGfxDeviceEventInitialize");
+        LOG_VERBOSE("[UnityRHI] NRD: ProcessDeviceEvent kUnityGfxDeviceEventInitialize");
 
         UnityD3D12PluginEventConfig config_1;
         config_1.graphicsQueueAccess = kUnityD3D12GraphicsQueueAccess_DontCare;
@@ -129,7 +131,7 @@ void RenderSystem::ProcessDeviceEvent(UnityGfxDeviceEventType type, IUnityInterf
         // initialize_and_create_resources();
         break;
     case kUnityGfxDeviceEventShutdown:
-        LOG("[NRD Native] ProcessDeviceEvent kUnityGfxDeviceEventShutdown");
+        LOG_VERBOSE("[UnityRHI] NRD: ProcessDeviceEvent kUnityGfxDeviceEventShutdown");
         // release_resources();
         break;
     case kUnityGfxDeviceEventBeforeReset:
