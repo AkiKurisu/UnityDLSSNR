@@ -1076,20 +1076,7 @@ bool ReplayCommandStream(const void* data, ID3D12GraphicsCommandList* commandLis
             ok = reader.Read(command);
             if (ok)
             {
-                context.setTextureState(
-                    reinterpret_cast<Texture*>(uintptr_t(command.color)),
-                    ResourceStates::ShaderResource);
-                context.setTextureState(
-                    reinterpret_cast<Texture*>(uintptr_t(command.motionVectors)),
-                    ResourceStates::ShaderResource);
-                context.setTextureState(
-                    reinterpret_cast<Texture*>(uintptr_t(command.depth)),
-                    ResourceStates::ShaderResource);
-                context.setTextureState(
-                    reinterpret_cast<Texture*>(uintptr_t(command.output)),
-                    ResourceStates::UnorderedAccess);
-                context.commitBarriers();
-                ok = DispatchDlssNr(command, context.commandList);
+                ok = DispatchDlssNr(command, context);
                 if (ok)
                     context.clearState();
             }

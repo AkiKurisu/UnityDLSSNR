@@ -1,5 +1,6 @@
 #include "DlssNr.h"
 
+#include <array>
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -22,6 +23,27 @@ namespace
 {
 std::atomic<int32_t> g_LastCreateResult{int32_t(NVSDK_NGX_Result_Fail)};
 std::atomic<int32_t> g_LastEvaluateResult{int32_t(NVSDK_NGX_Result_Fail)};
+
+Texture* WrapBoundTexture(Device& device, ID3D12Resource* resource, Format format, ResourceStates state)
+{
+    const auto desc = resource->GetDesc();
+    const bool output = state == ResourceStates::UnorderedAccess;
+    if (desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D || desc.DepthOrArraySize != 1 ||
+        desc.MipLevels != 1 || desc.SampleDesc.Count != 1 ||
+        (output && (desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS) == 0) ||
+        (!output && (desc.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE) != 0))
+        return nullptr;
+
+    TextureDesc textureDesc;
+    textureDesc.width = static_cast<uint32_t>(desc.Width);
+    textureDesc.height = desc.Height;
+    textureDesc.format = format;
+    textureDesc.initialState = state;
+    textureDesc.keepInitialState = true;
+    textureDesc.isRenderTarget = (desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET) != 0;
+    textureDesc.isUAV = (desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS) != 0;
+    return device.createTextureFromNativeResource(resource, textureDesc);
+}
 
 ID3D12Resource* GetResource(uint64_t handle)
 {
@@ -127,8 +149,13 @@ public:
     {
         RetireHandle(false);
         DestroyDlssNrParameters(m_Parameters);
+        if (auto* device = Device::Get())
+            for (auto* texture : m_BoundTextures)
+                device->ReleaseResource(texture);
     }
     bool IsValid() const { return m_Parameters != nullptr; }
+    bool BindPair(uint32_t pair, ID3D12Resource* source, ID3D12Resource* destination);
+    bool ResolveBoundTextures(wire::DlssNrDispatchPayload& command) const;
     bool Dispatch(const wire::DlssNrDispatchPayload& command,
         ID3D12GraphicsCommandList* commandList);
     void RetireHandle(bool force);
@@ -148,8 +175,59 @@ private:
     uint32_t m_LastUseInstance = 0;
     NVSDK_NGX_Handle* m_Handle = nullptr;
     NVSDK_NGX_Parameter* m_Parameters = nullptr;
+    std::array<Texture*, 4> m_BoundTextures{};
+    bool m_BindingFailed = false;
     static std::vector<PendingFeatureRelease> s_PendingReleases;
 };
+
+bool DlssNrInstance::BindPair(uint32_t pair, ID3D12Resource* source, ID3D12Resource* destination)
+{
+    auto* device = Device::Get();
+    if (m_BindingFailed || !device || pair > 1 || !source || !destination || source == destination)
+    {
+        m_BindingFailed = true;
+        return false;
+    }
+
+    const size_t index = size_t(pair) * 2;
+    auto*& first = m_BoundTextures[index];
+    auto*& second = m_BoundTextures[index + 1];
+    // A resize creates a new instance. Queued dispatches must never see replacement targets.
+    if (first && second)
+    {
+        m_BindingFailed = first->resource.Get() != source || second->resource.Get() != destination;
+        return !m_BindingFailed;
+    }
+
+    first = WrapBoundTexture(*device, source,
+        pair == 0 ? Format::RGBA16_FLOAT : Format::RG16_FLOAT, ResourceStates::ShaderResource);
+    second = WrapBoundTexture(*device, destination,
+        pair == 0 ? Format::RGBA16_FLOAT : Format::R32_FLOAT,
+        pair == 0 ? ResourceStates::UnorderedAccess : ResourceStates::ShaderResource);
+    m_BindingFailed = !first || !second;
+    return !m_BindingFailed;
+}
+
+bool DlssNrInstance::ResolveBoundTextures(wire::DlssNrDispatchPayload& command) const
+{
+    if (m_BindingFailed)
+        return false;
+
+    for (size_t i = 0; i < m_BoundTextures.size(); ++i)
+    {
+        const auto* texture = m_BoundTextures[i];
+        const auto width = i == 1 ? command.outputWidth : command.inputWidth;
+        const auto height = i == 1 ? command.outputHeight : command.inputHeight;
+        if (!texture || texture->resourceDesc.Width != width || texture->resourceDesc.Height != height)
+            return false;
+    }
+
+    command.color = reinterpret_cast<uintptr_t>(m_BoundTextures[0]);
+    command.output = reinterpret_cast<uintptr_t>(m_BoundTextures[1]);
+    command.motionVectors = reinterpret_cast<uintptr_t>(m_BoundTextures[2]);
+    command.depth = reinterpret_cast<uintptr_t>(m_BoundTextures[3]);
+    return true;
+}
 
 std::vector<PendingFeatureRelease> DlssNrInstance::s_PendingReleases;
 
@@ -375,12 +453,35 @@ public:
         std::scoped_lock lock(m_Mutex);
         m_Instances.erase(id);
     }
-    bool Dispatch(const wire::DlssNrDispatchPayload& command,
-        ID3D12GraphicsCommandList* commandList)
+    bool BindPair(int32_t id, uint32_t pair, ID3D12Resource* source, ID3D12Resource* destination)
+    {
+        std::scoped_lock lock(m_Mutex);
+        const auto it = m_Instances.find(id);
+        return it != m_Instances.end() && it->second->BindPair(pair, source, destination);
+    }
+    bool Dispatch(wire::DlssNrDispatchPayload command, ReplayContext& context)
     {
         std::scoped_lock lock(m_Mutex);
         const auto it = m_Instances.find(command.instanceId);
-        return it != m_Instances.end() && it->second->Dispatch(command, commandList);
+        if (it == m_Instances.end())
+            return false;
+
+        // A zero handle set selects the Unity targets previously bound by the render callback.
+        const bool usesBoundTextures = !command.color && !command.output && !command.motionVectors && !command.depth;
+        if (usesBoundTextures && !it->second->ResolveBoundTextures(command))
+        {
+            g_LastEvaluateResult.store(int32_t(NVSDK_NGX_Result_FAIL_InvalidParameter), std::memory_order_relaxed);
+            LogError("[UnityRHI] DLSSNR: Incomplete or incompatible texture bindings for instance %d.",
+                command.instanceId);
+            return false;
+        }
+
+        context.setTextureState(reinterpret_cast<Texture*>(uintptr_t(command.color)), ResourceStates::ShaderResource);
+        context.setTextureState(reinterpret_cast<Texture*>(uintptr_t(command.motionVectors)), ResourceStates::ShaderResource);
+        context.setTextureState(reinterpret_cast<Texture*>(uintptr_t(command.depth)), ResourceStates::ShaderResource);
+        context.setTextureState(reinterpret_cast<Texture*>(uintptr_t(command.output)), ResourceStates::UnorderedAccess);
+        context.commitBarriers();
+        return it->second->Dispatch(command, context.commandList);
     }
 private:
     std::mutex m_Mutex;
@@ -397,8 +498,14 @@ void ShutdownDlssNr() { g_DlssNr.Shutdown(); }
 void TickDlssNr() { g_DlssNr.Tick(); }
 int32_t CreateDlssNrInstance() { return g_DlssNr.CreateInstance(); }
 void DestroyDlssNrInstance(int32_t instanceId) { g_DlssNr.DestroyInstance(instanceId); }
-bool DispatchDlssNr(const wire::DlssNrDispatchPayload& command,
-    ID3D12GraphicsCommandList* commandList) { return g_DlssNr.Dispatch(command, commandList); }
+bool BindDlssNrTexturePair(int32_t instanceId, uint32_t pair, ID3D12Resource* source, ID3D12Resource* destination)
+{
+    return g_DlssNr.BindPair(instanceId, pair, source, destination);
+}
+bool DispatchDlssNr(const wire::DlssNrDispatchPayload& command, ReplayContext& context)
+{
+    return g_DlssNr.Dispatch(command, context);
+}
 int32_t DlssNrLastCreateResult() { return g_LastCreateResult.load(std::memory_order_relaxed); }
 int32_t DlssNrLastEvaluateResult() { return g_LastEvaluateResult.load(std::memory_order_relaxed); }
 }

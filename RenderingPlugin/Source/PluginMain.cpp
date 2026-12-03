@@ -269,6 +269,31 @@ void UNITY_INTERFACE_API OnGraphicsDeviceEvent(UnityGfxDeviceEventType eventType
     }
 }
 
+// Layout of UnityRenderingExtCustomBlitParams in the Unity 6 PluginAPI.
+struct DlssNrCustomBlitParams
+{
+    UnityTextureID source;
+    UnityRenderBuffer destination;
+    unsigned command;
+    unsigned commandParam;
+    unsigned commandFlags;
+};
+
+void UNITY_INTERFACE_API OnDlssNrBatchedBind(int, void* data)
+{
+    if (!data || !g_State.d3d12 || !UnityD3D12StateApiIsNative())
+        return;
+    const auto& args = *static_cast<const DlssNrCustomBlitParams*>(data);
+    if (args.command != 0x4E52 || args.commandFlags > 1 || !args.commandParam)
+        return;
+
+    auto* source = args.source ? g_State.d3d12->TextureFromNativeTexture(args.source) : nullptr;
+    auto* destination = args.destination ? g_State.d3d12->TextureFromRenderBuffer(args.destination) : nullptr;
+    if (!BindDlssNrTexturePair(static_cast<int32_t>(args.commandParam), args.commandFlags, source, destination))
+        LogError("[UnityRHI] DLSSNR: Failed to bind Unity texture pair %u for instance %u.",
+            args.commandFlags, args.commandParam);
+}
+
 void UNITY_INTERFACE_API OnRenderEvent(int eventId, void* data)
 {
     (void)data;
@@ -524,6 +549,12 @@ extern "C"
     UNITY_INTERFACE_EXPORT void UNITY_INTERFACE_API UnityRhiDestroyDlssNrInstance(int instanceId)
     {
         unityrhi::DestroyDlssNrInstance(instanceId);
+    }
+
+    UNITY_INTERFACE_EXPORT UnityRenderingEventAndData UNITY_INTERFACE_API UnityRhiGetDlssNrBatchedBindCallback()
+    {
+        return unityrhi::g_State.d3d12Active && unityrhi::UnityD3D12StateApiIsNative()
+            ? unityrhi::OnDlssNrBatchedBind : nullptr;
     }
 
     UNITY_INTERFACE_EXPORT int UNITY_INTERFACE_API UnityRhiGetDlssNrAvailable()
