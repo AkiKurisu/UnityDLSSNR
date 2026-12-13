@@ -12,6 +12,7 @@
 #include "UAL/UnityLog.h"
 #include <algorithm>
 #include <array>
+#include <future>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -48,7 +49,7 @@ struct Program
     std::map<ID3D12RootSignature*, Pipeline> pipelines;
     std::vector<UINT64> cachedPipelines;
     UINT threadsX, threadsY;
-    UINT64 fence = 0, dispatches = 0;
+    UINT64 content = 0, fence = 0, dispatches = 0;
     HRESULT status = S_FALSE;
 };
 struct Compute
@@ -61,7 +62,13 @@ struct CachedPipeline
 {
     Pipeline pipeline;
     ComPtr<ID3D12RootSignature> root;
+    UINT64 content = 0;
     UINT users = 0;
+};
+struct PipelineBuild
+{
+    UINT64 content = 0;
+    HRESULT status = E_PENDING;
 };
 constexpr size_t kUnusedPipelineLimit = 16;
 struct Recording
@@ -82,6 +89,8 @@ std::map<ID3D12PipelineState*, Compute> computes;
 std::map<ID3D12GraphicsCommandList*, Recording> recordings;
 std::map<UINT64, CachedPipeline> pipelineCache;
 std::vector<UINT64> unusedPipelines;
+std::map<UINT64, PipelineBuild> pipelineBuilds;
+std::vector<std::future<void>> buildTasks;
 std::vector<void*> hooks;
 using CreateStream = HRESULT(STDMETHODCALLTYPE*)(ID3D12Device2*, const D3D12_PIPELINE_STATE_STREAM_DESC*, REFIID, void**);
 using SetPipeline = void(STDMETHODCALLTYPE*)(ID3D12GraphicsCommandList*, ID3D12PipelineState*);
@@ -336,47 +345,92 @@ HRESULT Build(Program& program, const Compute& compute, Pipeline& pipeline)
     return S_OK;
 }
 
-UINT64 PipelineKey(const Program& program, ID3D12RootSignature* root)
+UINT64 Mix(UINT64 hash, const void* data, size_t size)
 {
-    UINT64 hash = 14695981039346656037ull;
-    auto mix = [&hash](const void* data, size_t size)
-    {
-        for (size_t i = 0; i < sizeof(size); ++i)
-            hash = (hash ^ reinterpret_cast<const unsigned char*>(&size)[i]) * 1099511628211ull;
-        for (size_t i = 0; i < size; ++i)
-            hash = (hash ^ static_cast<const unsigned char*>(data)[i]) * 1099511628211ull;
-    };
-    mix(&root, sizeof(root));
-    mix(program.entry.data(), program.entry.size() * sizeof(wchar_t));
-    mix(program.code.data(), program.code.size());
-    for (const auto& material : program.materials)
-    {
-        mix(material->closest.data(), material->closest.size() * sizeof(wchar_t));
-        mix(material->code.data(), material->code.size());
-    }
-    for (const auto& library : program.libraries)
-        mix(library.data(), library.size());
+    for (size_t i = 0; i < sizeof(size); ++i)
+        hash = (hash ^ reinterpret_cast<const unsigned char*>(&size)[i]) * 1099511628211ull;
+    for (size_t i = 0; i < size; ++i)
+        hash = (hash ^ static_cast<const unsigned char*>(data)[i]) * 1099511628211ull;
     return hash;
 }
 
-HRESULT Acquire(Program& program, const Compute& compute, Pipeline& pipeline)
+UINT64 ContentKey(Program& program)
 {
-    UINT64 key = PipelineKey(program, compute.root.Get());
+    if (program.content) return program.content;
+    UINT64 hash = 14695981039346656037ull;
+    hash = Mix(hash, program.entry.data(), program.entry.size() * sizeof(wchar_t));
+    hash = Mix(hash, program.code.data(), program.code.size());
+    for (const auto& material : program.materials)
+    {
+        hash = Mix(hash, material->closest.data(), material->closest.size() * sizeof(wchar_t));
+        hash = Mix(hash, material->code.data(), material->code.size());
+    }
+    for (const auto& library : program.libraries)
+        hash = Mix(hash, library.data(), library.size());
+    return program.content = hash;
+}
+
+UINT64 PipelineKey(Program& program, ID3D12RootSignature* root)
+{
+    return Mix(ContentKey(program), &root, sizeof(root));
+}
+
+void TrimUnusedPipelines()
+{
+    while (unusedPipelines.size() > kUnusedPipelineLimit)
+    {
+        pipelineCache.erase(unusedPipelines.front());
+        unusedPipelines.erase(unusedPipelines.begin());
+    }
+}
+
+// Creating a pipeline takes seconds, so it runs on a worker thread and the dispatch is dropped until it exists.
+HRESULT Acquire(const std::shared_ptr<Program>& program, const Compute& compute, Pipeline& pipeline)
+{
+    UINT64 key = PipelineKey(*program, compute.root.Get());
     auto cached = pipelineCache.find(key);
     if (cached == pipelineCache.end())
     {
-        HRESULT hr = Build(program, compute, pipeline);
-        if (FAILED(hr)) return hr;
-        cached = pipelineCache.emplace(key, CachedPipeline{pipeline, compute.root}).first;
+        auto build = pipelineBuilds.find(key);
+        if (build != pipelineBuilds.end()) return build->second.status;
+        pipelineBuilds[key] = {program->content, E_PENDING};
+        std::erase_if(buildTasks, [](const auto& task) { return task.wait_for(std::chrono::seconds(0)) == std::future_status::ready; });
+        buildTasks.push_back(std::async(std::launch::async, [program, compute, key]
+        {
+            Pipeline built;
+            HRESULT hr = Build(*program, compute, built);
+            std::lock_guard lock(gate);
+            if (FAILED(hr))
+            {
+                pipelineBuilds[key].status = hr;
+                return;
+            }
+            pipelineBuilds.erase(key);
+            pipelineCache.emplace(key, CachedPipeline{built, compute.root, program->content});
+            unusedPipelines.push_back(key);
+            TrimUnusedPipelines();
+        }));
+        return E_PENDING;
     }
-    else
-    {
-        pipeline = cached->second.pipeline;
-        std::erase(unusedPipelines, key);
-    }
+    pipeline = cached->second.pipeline;
+    std::erase(unusedPipelines, key);
     ++cached->second.users;
-    program.cachedPipelines.push_back(key);
+    program->cachedPipelines.push_back(key);
     return S_OK;
+}
+
+// A program reports its content as ready when a pipeline for it exists, so a recreated program does not wait for its first dispatch.
+HRESULT RefreshStatus(Program& program)
+{
+    if (program.status != S_FALSE && program.status != E_PENDING) return program.status;
+    UINT64 content = ContentKey(program);
+    HRESULT status = S_FALSE;
+    for (const auto& [key, build] : pipelineBuilds)
+        if (build.content == content) status = build.status;
+    if (status == S_FALSE)
+        for (const auto& [key, cached] : pipelineCache)
+            if (cached.content == content) status = S_OK;
+    return program.status = status;
 }
 
 void ReleasePipelines(Program& program)
@@ -388,11 +442,7 @@ void ReleasePipelines(Program& program)
             unusedPipelines.push_back(key);
     }
     program.cachedPipelines.clear();
-    while (unusedPipelines.size() > kUnusedPipelineLimit)
-    {
-        pipelineCache.erase(unusedPipelines.front());
-        unusedPipelines.erase(unusedPipelines.begin());
-    }
+    TrimUnusedPipelines();
 }
 
 template<size_t Index>
@@ -415,14 +465,20 @@ void STDMETHODCALLTYPE DispatchList(ID3D12GraphicsCommandList* list, UINT x, UIN
         originalDispatches[Index](list, x, y, z);
         return;
     }
-    if (FAILED(program->status)) return;
+    if (FAILED(program->status) && program->status != E_PENDING) return;
     auto compute = computes.find(recording.state);
     if (compute != computes.end())
     {
         auto& pipeline = program->pipelines[compute->second.root.Get()];
         if (pipeline.status == S_FALSE)
         {
-            pipeline.status = Acquire(*program, compute->second, pipeline);
+            HRESULT hr = Acquire(program, compute->second, pipeline);
+            if (hr == E_PENDING)
+            {
+                program->status = hr;
+                return;
+            }
+            pipeline.status = hr;
             if (FAILED(pipeline.status))
                 UnityLog::LogError("Inline RayGen '%ls' pipeline failed (0x%08X). Dispatch stopped.\n", program->entry.c_str(), pipeline.status);
         }
@@ -578,6 +634,7 @@ extern "C" __declspec(dllexport) HRESULT UnityRhiAddInlineRayTracingMaterial(uin
     if (found == programs.end() || !code || size <= 0 || !closest) return E_INVALIDARG;
     auto& program = *found->second;
     if (!program.pipelines.empty()) return E_UNEXPECTED;
+    program.content = 0;
     std::shared_ptr<Material> material = materialCache[closest].lock();
     if (!material || material->code.size() != size || memcmp(material->code.data(), code, size) != 0)
     {
@@ -598,6 +655,7 @@ extern "C" __declspec(dllexport) HRESULT UnityRhiAddInlineRayTracingLibrary(uint
     if (found == programs.end() || !code || size <= 0) return E_INVALIDARG;
     auto& program = *found->second;
     if (!program.pipelines.empty()) return E_UNEXPECTED;
+    program.content = 0;
     program.libraries.emplace_back(static_cast<const char*>(code), static_cast<const char*>(code) + size);
     return S_OK;
 }
@@ -617,13 +675,20 @@ extern "C" __declspec(dllexport) UINT64 UnityRhiGetInlineRayTracingDispatches(ui
     std::lock_guard lock(gate);
     auto program = programs.find(handle);
     if (program == programs.end()) { *status = E_HANDLE; return 0; }
-    *status = program->second->status;
+    *status = RefreshStatus(*program->second);
     return program->second->dispatches;
 }
 
 void ShutdownInlineRayTracing()
 {
+    std::vector<std::future<void>> tasks;
+    {
+        std::lock_guard lock(gate);
+        tasks.swap(buildTasks);
+    }
+    for (auto& task : tasks) task.wait();
     std::lock_guard lock(gate);
+    pipelineBuilds.clear();
     for (void* target : hooks) { MH_DisableHook(target); MH_RemoveHook(target); }
     hooks.clear();
     recordings.clear();
