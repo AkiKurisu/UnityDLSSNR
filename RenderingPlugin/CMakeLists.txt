@@ -284,6 +284,9 @@ add_library(GfxPluginIllusionRHI SHARED
     OpacityMicromaps.cpp
     ShaderExecutionReordering.cpp
     InlineRayTracing.cpp
+    RasterObserver.cpp
+    RasterSlots.c
+    PipelineLibrary.cpp
     "${UNITYRHI_BINDLESS_SRC}/RenderingPlugin.cpp"
     "${UNITYRHI_BINDLESS_SRC}/RenderAPI.cpp"
     "${UNITYRHI_BINDLESS_SRC}/RenderAPI_D3D11.cpp"

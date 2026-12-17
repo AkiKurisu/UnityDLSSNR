@@ -10,6 +10,7 @@
 #include <IUnityGraphics.h>
 #include <IUnityGraphicsD3D12.h>
 #include "UAL/UnityLog.h"
+#include "RasterObserver.h"
 #include <algorithm>
 #include <array>
 #include <future>
@@ -23,6 +24,8 @@ using Microsoft::WRL::ComPtr;
 extern IUnityInterfaces* s_UnityInterfaces;
 extern DxcCreateInstanceProc GetShaderCompiler();
 extern "C" int UnityRhiInitializeShaderExecutionReordering(IUnknown*);
+
+extern "C" const size_t RasterSlotSetPipelineState;
 
 bool OpacityMicromapsSupported();
 
@@ -449,6 +452,7 @@ template<size_t Index>
 void STDMETHODCALLTYPE Set(ID3D12GraphicsCommandList* list, ID3D12PipelineState* state)
 {
     originalSets[Index](list, state);
+    RecordRasterPipeline(list, state, false);
     std::lock_guard lock(gate);
     recordings[list].state = state;
 }
@@ -543,7 +547,7 @@ void UNITY_INTERFACE_API Begin(int, void* data)
     }
     recordings[state.commandList].program = program->second;
     void** methods = *reinterpret_cast<void***>(state.commandList);
-    if (!InstallCommand(methods[25], false) ||
+    if (!InstallCommand(methods[RasterSlotSetPipelineState], false) ||
         !InstallCommand(methods[14], true))
     {
         program->second->status = E_FAIL;
@@ -551,6 +555,14 @@ void UNITY_INTERFACE_API Begin(int, void* data)
         return;
     }
 }
+}
+
+bool ObservePipelineBinding(ID3D12GraphicsCommandList* list)
+{
+    std::lock_guard lock(gate);
+    if (!device) return false;
+    void** methods = *reinterpret_cast<void***>(list);
+    return InstallCommand(methods[RasterSlotSetPipelineState], false);
 }
 
 bool InstallAccelerationStructureHooks(ID3D12Device5* device);
@@ -592,6 +604,7 @@ extern "C" __declspec(dllexport) void* UnityRhiGetInlineRayTracingCallback() { r
 
 void ResetInlineRayTracing(ID3D12GraphicsCommandList* list, ID3D12PipelineState* state)
 {
+    RecordRasterPipeline(list, state, true);
     std::lock_guard lock(gate);
     recordings[list] = {state, nullptr};
 }
@@ -681,6 +694,7 @@ extern "C" __declspec(dllexport) UINT64 UnityRhiGetInlineRayTracingDispatches(ui
 
 void ShutdownInlineRayTracing()
 {
+    ShutdownRasterObserver();
     std::vector<std::future<void>> tasks;
     {
         std::lock_guard lock(gate);
