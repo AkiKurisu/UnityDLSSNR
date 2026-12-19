@@ -234,6 +234,16 @@ extern "C" __declspec(dllexport) void UnityRhiReleaseOpacityMicromapArray(uintpt
     arrays.erase(it);
 }
 
+// The caller has flushed all detaches and waited for the GPU. No subsequent frame is guaranteed at shutdown.
+extern "C" __declspec(dllexport) int UnityRhiDrainOpacityMicromapsAfterIdle()
+{
+    std::lock_guard lock(gate);
+    if (!pending.empty() || !arrays.empty() || !attached.empty())
+        return 0;
+    retired.clear();
+    return 1;
+}
+
 // Links an array to the bottom-level geometry whose index range starts at indexAddress. Takes effect at the next plugin event.
 extern "C" __declspec(dllexport) void UnityRhiAttachOpacityMicromap(UINT64 indexAddress, UINT indexCount, uintptr_t handle, IUnknown* indices)
 {
