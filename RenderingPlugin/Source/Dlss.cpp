@@ -178,7 +178,6 @@ bool DlssInstance::CreateFeature(const wire::DlssDispatchPayload& command,
     params.Feature.InTargetHeight = m_OutputHeight;
     params.Feature.InPerfQualityValue = quality;
     params.InFeatureCreateFlags = NVSDK_NGX_DLSS_Feature_Flags_IsHDR |
-        NVSDK_NGX_DLSS_Feature_Flags_AutoExposure |
         NVSDK_NGX_DLSS_Feature_Flags_MVLowRes;
     if (m_DepthInverted)
         params.InFeatureCreateFlags |= NVSDK_NGX_DLSS_Feature_Flags_DepthInverted;
